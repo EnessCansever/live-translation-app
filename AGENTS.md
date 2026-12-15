@@ -1,7 +1,7 @@
 # live-translation-app
 
-Phase 0.3 adds a React, Vite, TypeScript and Tailwind CSS verification screen
-in `apps/web`. The API and shared workspaces contain only package manifests.
+Phase 0.4 includes a React verification screen in `apps/web` and an Express
+API with `GET /health` in `apps/api`. The shared workspace has only a manifest.
 The speech service, product features and testing tools remain planned.
 
 ## Product vision
