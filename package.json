@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "build:shared": "npm run build -w packages/shared",
+    "typecheck:shared": "npm run typecheck -w packages/shared",
     "dev:web": "npm run dev -w apps/web",
     "build:web": "npm run build -w apps/web",
     "typecheck:web": "npm run typecheck -w apps/web",

@@ -1,7 +1,8 @@
 # live-translation-app
 
-Phase 0.4 includes a React verification screen in `apps/web` and an Express
-API with `GET /health` in `apps/api`. The shared workspace has only a manifest.
+Phase 0.5 includes a React verification screen in `apps/web` and an Express
+API with `GET /health` in `apps/api`. The shared workspace exports Zod schemas
+and inferred types for supported languages and the health response.
 The speech service, product features and testing tools remain planned.
 
 ## Product vision
