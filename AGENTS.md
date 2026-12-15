@@ -1,7 +1,8 @@
 # live-translation-app
 
-The application has not been initialized. The architecture, features and tools
-below are planned. Check the repository for current implementation status.
+Phase 0.2 establishes npm workspaces for web, API and shared code. Only
+package manifests and the root lockfile are in place for these workspaces.
+The application stack, speech service, features and testing tools remain planned.
 
 ## Product vision
 
@@ -95,11 +96,25 @@ paid APIs, subscriptions or infrastructure that incurs costs.
 ## Code quality
 
 - Use strict TypeScript across the monorepo. Avoid unjustified `any` types.
-- Favor readable, maintainable code. Keep business logic separate from UI components.
+- Write idiomatic, readable, maintainable code specific to this project.
+- Use clear, consistent names. Avoid premature abstractions and overengineering.
+- Keep business logic separate from UI components.
+- Comment only when needed to explain non-obvious decisions, constraints or
+  trade-offs. Avoid redundant explanations, decorative comments, emojis,
+  banner separators and unnecessary JSDoc.
 - Reuse components where appropriate.
 - Handle loading, empty, error and permission states.
 - Clean up listeners, timers and media streams.
 - Preserve existing functionality. Avoid unrelated refactoring and speculative features.
+
+## Documentation and communication
+
+- Keep documentation concise, factual and natural. Avoid generic marketing
+  language and repetitive boilerplate.
+- Check the repository before describing implementation status. Keep that
+  status accurate as the project evolves.
+- Write concise English commit messages using Conventional Commits. Describe
+  the actual change.
 
 ## Testing
 

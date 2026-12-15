@@ -1,0 +1,43 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+coverage/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+credentials.local.json
+secrets.local.json
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Model weights and local recordings
+**/models/**/*.bin
+ggml-*.bin
+*.gguf
+*.safetensors
+**/recordings/**/*.wav
+**/recordings/**/*.mp3
+**/recordings/**/*.m4a
+**/recordings/**/*.ogg
+**/recordings/**/*.webm
+**/recordings/**/*.flac
+
+# Logs and temporary files
+*.log
+*.log.[0-9]*
+*.tmp
+*.swp
+*~
+.tmp/
+
+# macOS and Windows
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
