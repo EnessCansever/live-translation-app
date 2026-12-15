@@ -8,7 +8,8 @@ if (existsSync(envFile)) loadEnvFile(envFile)
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  CLIENT_ORIGIN: z.string()
+  CLIENT_ORIGIN: z
+    .string()
     .regex(/^https?:\/\/[^\s/?#@\\]+$/i)
     .pipe(z.url())
     .transform(value => new URL(value).origin)

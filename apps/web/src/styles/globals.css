@@ -1,15 +1,15 @@
-@import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource/instrument-serif/400-italic.css";
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource/instrument-serif/400-italic.css';
 
 @theme static {
-  --font-sans: "Geist Variable", sans-serif;
-  --font-editorial: "Instrument Serif", serif;
+  --font-sans: 'Geist Variable', sans-serif;
+  --font-editorial: 'Instrument Serif', serif;
 
-  --color-paper: #F4F5F6;
-  --color-night: #0D0F12;
-  --color-graphite: #17232B;
-  --color-mint: #6EE7B7;
+  --color-paper: #f4f5f6;
+  --color-night: #0d0f12;
+  --color-graphite: #17232b;
+  --color-mint: #6ee7b7;
   --color-deep-green: #047857;
 
   --color-background: light-dark(var(--color-paper), var(--color-night));
@@ -23,11 +23,11 @@
   color-scheme: light dark;
 }
 
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
 }
 

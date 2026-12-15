@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+package-lock.json
+models/
+recordings/
+*.gguf
+*.safetensors
+ggml-*.bin
+AGENTS.md
+docs/

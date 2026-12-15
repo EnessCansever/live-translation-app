@@ -1,6 +1,6 @@
 # live-translation-app
 
-Phase 0.5 includes a React verification screen in `apps/web` and an Express
+Phase 0.6 includes a React verification screen in `apps/web` and an Express
 API with `GET /health` in `apps/api`. The shared workspace exports Zod schemas
 and inferred types for supported languages and the health response.
 The speech service, product features and testing tools remain planned.
@@ -119,7 +119,8 @@ paid APIs, subscriptions or infrastructure that incurs costs.
 
 ## Testing
 
-Planned tools include Vitest, Playwright, ESLint, Prettier and GitHub Actions.
+Run `npm run lint` and `npm run format:check` from the repository root.
+Vitest, Playwright and GitHub Actions remain planned.
 Run relevant existing checks after changes. Never report a test as passing
 unless you ran it and observed it pass. Clearly identify unverified behavior.
 
