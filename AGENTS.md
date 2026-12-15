@@ -1,8 +1,8 @@
 # live-translation-app
 
-Phase 0.2 establishes npm workspaces for web, API and shared code. Only
-package manifests and the root lockfile are in place for these workspaces.
-The application stack, speech service, features and testing tools remain planned.
+Phase 0.3 adds a React, Vite, TypeScript and Tailwind CSS verification screen
+in `apps/web`. The API and shared workspaces contain only package manifests.
+The speech service, product features and testing tools remain planned.
 
 ## Product vision
 
