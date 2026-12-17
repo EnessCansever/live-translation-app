@@ -8,9 +8,10 @@ planned. See [architecture](docs/architecture.md).
 
 ## Product vision
 
-Build a real-time, AI-powered video and voice platform where two people can
-each speak their native language. Use live translation, translated captions
-and speech synthesis. Support English and Turkish initially.
+Build a real-time, AI-powered audio calling platform where two people can
+each speak their native language. V1 focuses on high-quality audio with
+bidirectional Turkish–English translation, live captions and neural speech
+synthesis. Video calls are planned for V2.
 
 > Your language. Their language. One conversation.
 
@@ -28,9 +29,14 @@ Use a TypeScript-first monorepo with npm workspaces.
 | `packages/shared` | Shared types and contracts |
 | `docs` | Project documentation |
 
-Start with manual capture and half-duplex playback using Web Audio. Validate
-client-side voice activity detection before automating segmentation. Plan for
-full-duplex peer-to-peer WebRTC media and Socket.IO signaling and room coordination later.
+Start with manual, segment-based capture and half-duplex playback using Web
+Audio. Validate client-side voice activity detection before automating
+segmentation. Preserve a path to natural full-duplex conversation.
+
+Use Socket.IO for signaling and room coordination and WebRTC for peer-to-peer
+media when calls are introduced. Keep room membership independent of track
+types. Separate capture, transcription, translation, synthesis and playback.
+Speech processing must work independently of the media transport.
 
 Route speech requests through Node.js. Use whisper.cpp with CUDA when
 available for original-language transcription, then translate in the browser.
@@ -73,14 +79,22 @@ and generic AI-generated UI patterns.
 - Persist language and theme preferences.
 - Use English for source code, identifiers, documentation and commit messages.
 
-## Planned user experience
+## Planned V1 user experience
 
-Support desktop and mobile browsers. Initial features include the following.
+Support responsive desktop and mobile layouts in English and Turkish.
 
 - Guest access without mandatory registration, two-person rooms and invitation links
-- Camera and microphone preview, video and audio calls, and connection recovery
-- Live translated captions, translated speech and translated text chat
-- Device, translation and caption settings
+- Two-person audio calls, microphone preview and controls, and connection recovery
+- Live translated captions, neural speech synthesis and translated text chat
+- Audio device selection, translation and caption settings
+
+Do not access cameras or request camera permissions in V1. Defer camera
+previews, camera controls, video calls and screen sharing to future releases.
+
+Prioritize low end-to-end latency, reliable segmentation, accurate recognition
+and translation, and natural speech. Prevent echo and feedback, bound audio
+queues and cancel stale work. Protect privacy, keep connections stable and
+release resources on disconnect.
 
 Allow temporary visual previews. Apply changes only through an explicit
 **Save changes** action and disable it when nothing has changed. **Cancel**

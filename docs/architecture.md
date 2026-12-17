@@ -1,8 +1,9 @@
 # Speech translation architecture
 
-The first integration milestone is a single user speaking Turkish or English
-and receiving captions and speech in the other language. Two-person calls
-remain a later goal. Development and testing must run without paid services.
+V1 will focus on high-quality, real-time translated audio calls between two
+people. The first integration milestone is a single user speaking Turkish or
+English and receiving captions and speech in the other language. Development
+and testing must run without paid services.
 
 ## What exists
 
@@ -25,7 +26,39 @@ with prerecorded audio, browser APIs and external local model installations.
 The repository has no microphone pipeline, integrated VAD, Node speech
 endpoints or room transport.
 
-## Planned development flow
+## Planned releases and media boundaries
+
+**V1 — audio calls.** Two guests can join by invitation link without mandatory
+registration. Each can speak Turkish or English, read live translated captions,
+hear neural speech in the other language and exchange translated text messages.
+Provide microphone controls, audio device selection and connection recovery.
+Use the audio waveform as the central visual element on responsive desktop
+and mobile layouts. Offer English and Turkish interfaces independently of
+the spoken languages.
+
+**V2 — video calls.** Defer camera previews and controls until video support.
+Screen sharing is also outside V1. Request only microphone access for V1
+capture. Never open a camera or request camera permission in V1.
+
+Keep these responsibilities separate as calls are implemented.
+
+- **Rooms and signaling.** Socket.IO coordinates invitations, membership,
+  signaling and recovery. Enforce the two-person limit by participant.
+  Muting, replacing a device or adding a track must not change membership.
+- **Media transport.** WebRTC carries peer-to-peer tracks. Start with audio.
+  Future camera tracks can use the same connection without changing room
+  rules or translation logic. Defer camera-specific code until V2.
+- **Speech processing.** Capture produces audio segments. Transcription
+  consumes segments and returns source text. Translation consumes text
+  from speech or chat. Display translated captions as soon as text is ready.
+  Synthesis produces audio and playback schedules it on the selected output.
+  Keep peer connections and signaling events out of these processing steps.
+
+Evaluate V1 by end-to-end latency, segmentation reliability, recognition and
+translation accuracy, speech naturalness and connection stability. Check
+for echo, feedback, stale playback and resource leaks during recovery.
+
+## Planned single-user prototype
 
 ```mermaid
 sequenceDiagram
@@ -115,8 +148,10 @@ Commit only safe examples. Never place private configuration in Vite variables.
    and echo cancellation. On disposal release tracks, worklets, audio
    contexts, translators, listeners and timers.
 
-Full-duplex calls will need independent capture and playback, echo handling,
-interruption and per-speaker ordering. WebRTC and Socket.IO are future work.
+Both translation directions must work in the half-duplex prototype, one turn
+at a time. Keep this turn-taking policy in session coordination so future
+full-duplex calls can run capture and playback independently with echo
+control, interruption and per-speaker ordering.
 
 ## Privacy and release boundaries
 
