@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Browser translation test</title>
+    <script type="module" src="/src/dev/translation-test.ts"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Browser <em>translation</em></h1>
+        <p>Text stays on this device. Initializing a language pair may download a model.</p>
+      </header>
+
+      <dl>
+        <div>
+          <dt>Translator API</dt>
+          <dd id="support"></dd>
+        </div>
+        <div>
+          <dt>Secure context</dt>
+          <dd id="secure"></dd>
+        </div>
+      </dl>
+
+      <section aria-label="Translation models" id="models">
+        <template id="model">
+          <div class="model-row">
+            <strong></strong>
+            <div role="status">
+              <span></span>
+            </div>
+            <button disabled>Initialize</button>
+          </div>
+        </template>
+      </section>
+
+      <div class="toolbar">
+        <select id="direction" aria-label="Translation direction"></select>
+        <button id="swap">Swap languages</button>
+      </div>
+
+      <div class="editors">
+        <section>
+          <label for="source">Source · <span id="from"></span></label>
+          <textarea
+            id="source"
+            placeholder="Enter text or choose an example below"
+            autocomplete="off"
+            spellcheck="false"
+          ></textarea>
+          <footer>
+            <span id="count"></span>
+            <button id="clear">Clear</button>
+            <button id="translate" disabled>Translate</button>
+          </footer>
+        </section>
+        <section>
+          <label for="result">Translation · <span id="to"></span></label>
+          <textarea
+            id="result"
+            readonly
+            autocomplete="off"
+            spellcheck="false"
+            aria-live="polite"
+          ></textarea>
+          <footer>
+            <span id="duration"></span>
+            <button id="copy" disabled>Copy translation</button>
+          </footer>
+        </section>
+      </div>
+      <p role="status" id="message"></p>
+
+      <h2>Example sentences</h2>
+      <div id="examples"></div>
+    </main>
+  </body>
+</html>
