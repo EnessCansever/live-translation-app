@@ -28,6 +28,30 @@ ggml-*.bin
 **/recordings/**/*.webm
 **/recordings/**/*.flac
 
+# Python environments and caches
+.venv/
+/venv/
+/services/speech/venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local speech models, generated test results and machine settings
+/models/local/
+/services/speech/models/local/
+**/models/**/*.onnx
+**/models/**/*.onnx_data
+**/models/**/*.pt
+**/models/**/*.pth
+**/models/**/*.npz
+/services/speech/artifacts/
+/services/speech/config.local.json
+/services/speech/config.local.toml
+/apps/web/speech-test-output/
+
 # Logs and temporary files
 *.log
 *.log.[0-9]*
