@@ -1,9 +1,9 @@
 # live-translation-app
 
-Phase 0.6 includes a React verification screen in `apps/web` and an Express
-API with `GET /health` in `apps/api`. The shared workspace exports Zod schemas
-and inferred types for supported languages and the health response.
-The speech service, product features and testing tools remain planned.
+The repository contains a React verification screen, an Express `GET /health`
+endpoint, shared Zod contracts and CI. The translation and speech synthesis
+evaluation pages are development tools. Keep them outside production entries.
+Speech integration and calls are planned. See [architecture](docs/architecture.md).
 
 ## Product vision
 
@@ -15,7 +15,7 @@ and speech synthesis. Support English and Turkish initially.
 
 The final brand name is undecided. Keep branding centralized and configurable.
 
-## Planned architecture
+## Architecture direction
 
 Use a TypeScript-first monorepo with npm workspaces.
 
@@ -23,13 +23,22 @@ Use a TypeScript-first monorepo with npm workspaces.
 | --- | --- |
 | `apps/web` | React, Vite, Tailwind CSS, React Router, Motion, Lucide React and i18next. Use Zustand only when shared state is necessary. |
 | `apps/api` | Node.js, Express, Socket.IO, Zod, Pino and Helmet |
-| `services/speech` | Local Whisper.cpp with CUDA acceleration when available |
+| `services/speech` | Planned persistent Python TTS service using FastAPI and Uvicorn, subject to compatibility and resource checks |
 | `packages/shared` | Shared types and contracts |
 | `docs` | Project documentation |
 
-Use WebRTC for peer-to-peer media and Socket.IO for signaling and room
-coordination. Use browser translation where supported, the SpeechSynthesis
-API for speech output and the Web Audio API for audio processing.
+Start with manual capture and half-duplex playback using Web Audio. Validate
+client-side voice activity detection before automating segmentation. Plan for
+full-duplex peer-to-peer WebRTC media and Socket.IO signaling and room coordination later.
+
+Route speech requests through Node.js. Use whisper.cpp with CUDA when
+available for original-language transcription, then translate in the browser.
+Prefer local neural TTS with local SpeechSynthesis as a fallback. Never switch
+to a remote speech provider without explicit consent.
+
+Keep model files and machine-specific settings out of Git. Check
+[model licenses](docs/model-licenses.md) before distribution or deployment.
+Piper DFKI is experimental and blocked for commercial deployment pending review.
 
 Keep AI providers behind clear interfaces so commercial providers can be
 adopted later without rewriting business logic. Avoid unnecessary dependencies
@@ -120,7 +129,8 @@ paid APIs, subscriptions or infrastructure that incurs costs.
 ## Testing
 
 Run `npm run lint` and `npm run format:check` from the repository root.
-Vitest, Playwright and GitHub Actions remain planned.
+GitHub Actions runs these checks, type checks and builds for all workspaces.
+Vitest and Playwright remain planned.
 Run relevant existing checks after changes. Never report a test as passing
 unless you ran it and observed it pass. Clearly identify unverified behavior.
 
