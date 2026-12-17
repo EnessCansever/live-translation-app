@@ -1,0 +1,183 @@
+@import '../styles/globals.css';
+
+main {
+  max-width: 66rem;
+  margin: auto;
+  padding: clamp(1rem, 5vw, 4rem) 1.25rem;
+  font-size: 0.9rem;
+}
+
+h1 {
+  font-size: clamp(2rem, 6vw, 3.75rem);
+  font-weight: 500;
+  letter-spacing: -0.05em;
+}
+
+em {
+  font: italic 1.15em var(--font-editorial);
+  color: var(--color-accent);
+}
+
+h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+h2,
+label,
+dd {
+  font-weight: 550;
+}
+
+p,
+dt {
+  color: color-mix(in srgb, var(--color-text) 76%, var(--color-background));
+}
+
+dl,
+#inventory div,
+.transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+dl {
+  column-gap: 2rem;
+  margin: 1.25rem 0;
+  padding-block: 0.85rem;
+  border-block: 1px solid var(--color-border);
+}
+
+.timings {
+  margin: 0.5rem 0;
+  justify-content: space-between;
+}
+
+.timings dd {
+  font-size: 1.25rem;
+}
+
+dd,
+output {
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-picker,
+.workspace {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 1rem;
+}
+
+.workspace {
+  grid-template-columns: 2fr 1fr;
+  margin: 1rem 0;
+}
+
+section {
+  padding: 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.85rem;
+}
+
+label {
+  display: block;
+  min-width: 0;
+}
+
+button,
+select {
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+select,
+textarea,
+input[type='range'] {
+  display: block;
+  width: 100%;
+  margin-top: 0.4rem;
+}
+
+textarea {
+  font-size: 1.125rem;
+  resize: vertical;
+  margin-block: 1rem;
+}
+
+input {
+  accent-color: var(--color-accent);
+}
+
+input[type='range'] {
+  margin-bottom: 1rem;
+}
+
+output {
+  float: right;
+}
+
+#voice-info,
+#permission {
+  margin-top: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+#permission:not([data-required]) {
+  display: none;
+}
+
+#speak {
+  background: var(--color-accent);
+  color: var(--color-background);
+}
+
+#playback {
+  color: var(--color-accent);
+  font-weight: 550;
+}
+
+:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button:enabled:hover,
+select:enabled:hover {
+  border-color: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+#examples button {
+  width: 100%;
+  padding: 0.85rem 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+#examples button:enabled:hover {
+  color: var(--color-accent);
+}
+
+@media (max-width: 44rem) {
+  .voice-picker,
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

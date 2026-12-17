@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Browser speech test</title>
+    <script type="module" src="/src/dev/tts-test.ts"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Browser <em>speech</em></h1>
+      <p>Compare browser voices and playback timing. Local voices are selected first.</p>
+      <dl id="inventory" aria-label="Browser support and voice counts">
+        <div>
+          <dt>Speech synthesis</dt>
+          <dd id="support"></dd>
+        </div>
+        <div>
+          <dt>Voices</dt>
+          <dd id="total"></dd>
+        </div>
+      </dl>
+
+      <div class="voice-picker">
+        <label
+          >Language
+          <select id="language" autocomplete="off">
+            <option value="tr-TR">Turkish (Türkiye)</option>
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+          </select>
+        </label>
+        <label
+          >Voice
+          <select id="voice" autocomplete="off" disabled></select>
+        </label>
+      </div>
+      <p id="voice-info" role="status"></p>
+      <label id="permission">
+        <input type="checkbox" autocomplete="off" id="confirm-remote" />
+        I allow this remote voice to send the text off this device for one playback.
+      </label>
+
+      <div class="workspace">
+        <section>
+          <label for="speech-text">Text to speak</label>
+          <textarea
+            id="speech-text"
+            rows="5"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Enter text or choose an example below"
+          ></textarea>
+          <div class="transport">
+            <button id="speak" disabled>Speak</button>
+            <button id="pause" disabled>Pause</button>
+            <button id="resume" disabled>Resume</button>
+            <button id="stop" disabled>Stop</button>
+          </div>
+        </section>
+        <section aria-label="Speech settings">
+          <label
+            >Rate <output for="rate"></output>
+            <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1" />
+          </label>
+          <label
+            >Pitch <output for="pitch"></output>
+            <input type="range" id="pitch" min="0.5" max="2" step="0.1" value="1" />
+          </label>
+          <label
+            >Volume <output for="volume"></output>
+            <input type="range" id="volume" min="0" max="1" step="0.1" value="1" />
+          </label>
+          <button id="reset-controls">Reset controls</button>
+        </section>
+      </div>
+
+      <p id="playback" role="status"></p>
+      <h2>Event timing</h2>
+      <dl class="timings">
+        <div>
+          <dt>Speak → start</dt>
+          <dd id="latency">—</dd>
+        </div>
+        <div>
+          <dt>Speech excluding pauses</dt>
+          <dd id="speech-time">—</dd>
+        </div>
+        <div>
+          <dt>Total elapsed</dt>
+          <dd id="elapsed">—</dd>
+        </div>
+      </dl>
+      <p>Measured from browser events, not audio output. Total includes startup and pauses.</p>
+      <h2>Example sentences</h2>
+      <div id="examples"></div>
+    </main>
+  </body>
+</html>
