@@ -11,6 +11,7 @@ remain a later goal. Development and testing must run without paid services.
 | `apps/web` | Vite serves a React verification screen from `index.html`. Tailwind, bundled fonts and CSS tokens provide system, light and dark themes. |
 | `apps/api` | Express serves `GET /health` with `{"status":"ok"}`. Helmet, CORS, a 100 KB JSON limit, error handlers and Pino are configured. |
 | `packages/shared` | Zod schemas and inferred types cover `en`, `tr` and the health response. The API imports the health type. |
+| [`services/speech`](../services/speech/README.md) | Standalone Python 3.12 service with internal `GET /health` and `POST /synthesize`. The Node API does not call it yet. |
 | Tooling | npm workspaces use strict TypeScript. API development, type checks and builds first compile shared. GitHub Actions runs npm quality checks and builds on pushes and pull requests to main and on manual dispatch. |
 
 The Vite development entries `/translation-test.html` and `/tts-test.html`
@@ -21,8 +22,8 @@ reach it.
 
 [Phase 1 observations](phase-1-benchmarks.md) cover separate experiments
 with prerecorded audio, browser APIs and external local model installations.
-The repository has no microphone pipeline, integrated VAD, speech endpoints,
-Python service or room transport.
+The repository has no microphone pipeline, integrated VAD, Node speech
+endpoints or room transport.
 
 ## Planned development flow
 
@@ -55,12 +56,11 @@ sequenceDiagram
 - **Whisper.** Run a persistent whisper.cpp server on the GPU host, using CUDA
   when available. Request the specified source language and disable direct
   translation. Verify the deployed server's multipart fields and logging.
-- **Python.** In Phase 2.1 evaluate one persistent FastAPI process with one
-  Uvicorn worker and one synthesis job at a time. Load models once and keep
-  blocking inference off the event loop. Check Python 3.12, ONNX Runtime,
-  phonemizer compatibility, memory pressure and swap on the 8 GB machine
-  before keeping both models resident. Consider separate workers only if
-  measured conflicts require isolation.
+- **Python.** One Uvicorn worker loads enabled models at FastAPI startup.
+  A dedicated thread runs one synthesis at a time. Concurrent requests
+  receive HTTP 429, including while timed-out inference is still running.
+  Both models ran together in a short local smoke test. Sustained memory
+  pressure and swap behavior remain unverified.
 - **Shared contracts.** Add provider-neutral language, request, response and
   error schemas as endpoints are implemented. Keep browser and server APIs
   out of shared code. Preserve the current design tokens and translation
@@ -81,10 +81,10 @@ The prototype must work without a remote speech provider.
 | `POST /api/speech/transcribe?language=tr` | Accept bounded binary WAV with a validated source language. Return original text and language. |
 | `POST /api/speech/synthesize` | Accept bounded JSON containing text and target language. Return binary WAV at the model's native sample rate. |
 
-Only the health endpoint exists today. Use a route-specific binary parser for
+Only the health endpoint exists in Node today. Use a route-specific binary parser for
 audio. Keep the existing JSON limit and validate text length separately.
 Check WAV headers, sample count, actual byte length, channels and duration
-before forwarding. Python should expose internal readiness per loaded model.
+before forwarding. Python reports readiness separately for each provider.
 
 The API currently validates `NODE_ENV`, `PORT`, `CLIENT_ORIGIN` and `LOG_LEVEL`
 and loads an optional local environment file. Future server-only settings
@@ -120,8 +120,9 @@ interruption and per-speaker ordering. WebRTC and Socket.IO are future work.
 
 ## Privacy and release boundaries
 
-The API currently omits a listen host. Bind Node and Python to loopback
-before adding speech routes. Check Host and Origin, reject unexpected media
+Python binds to loopback and rejects browser-originated requests with Origin
+or Sec-Fetch-Site headers. Node currently omits a listen host. Bind Node to
+loopback before adding speech routes. Check Host and Origin, reject unexpected media
 types and rate-limit expensive work. CORS alone cannot restrict access.
 Never accept provider destinations or file paths from clients.
 
@@ -132,7 +133,7 @@ Keep audio in memory, return sensitive responses with `Cache-Control: no-store`
 and record only timings, counts and error codes. Never log text or audio.
 
 Open questions include the VAD runtime and thresholds, browser coverage,
-safe queue and timeout limits, model coexistence and [licensing](model-licenses.md).
+safe queue and timeout limits, sustained load and [licensing](model-licenses.md).
 Measure warm and cold runs separately, including endpoint delay, both network
 round trips, inference, translation, decoding and playback. Verify audible
 onset separately from browser events. Production access controls, distribution

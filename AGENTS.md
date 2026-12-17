@@ -3,7 +3,8 @@
 The repository contains a React verification screen, an Express `GET /health`
 endpoint, shared Zod contracts and CI. The translation and speech synthesis
 evaluation pages are development tools. Keep them outside production entries.
-Speech integration and calls are planned. See [architecture](docs/architecture.md).
+A standalone local TTS service is available. Node integration and calls are
+planned. See [architecture](docs/architecture.md).
 
 ## Product vision
 
@@ -23,7 +24,7 @@ Use a TypeScript-first monorepo with npm workspaces.
 | --- | --- |
 | `apps/web` | React, Vite, Tailwind CSS, React Router, Motion, Lucide React and i18next. Use Zustand only when shared state is necessary. |
 | `apps/api` | Node.js, Express, Socket.IO, Zod, Pino and Helmet |
-| `services/speech` | Planned persistent Python TTS service using FastAPI and Uvicorn, subject to compatibility and resource checks |
+| `services/speech` | Local Python TTS service using FastAPI and Uvicorn |
 | `packages/shared` | Shared types and contracts |
 | `docs` | Project documentation |
 
