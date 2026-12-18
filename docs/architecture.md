@@ -10,8 +10,8 @@ and testing must run without paid services.
 | Component | Current behavior |
 | --- | --- |
 | `apps/web` | Vite serves a React verification screen from `index.html`. Tailwind, bundled fonts and CSS tokens provide system, light and dark themes. |
-| `apps/api` | Express serves `GET /health` with `{"status":"ok"}`. Helmet, CORS, a 100 KB JSON limit, error handlers and Pino are configured. |
-| `packages/shared` | Zod schemas and inferred types cover `en`, `tr` and the health response. The API imports the health type. |
+| `apps/api` | Express serves `GET /health` with `{"status":"ok"}`. It forwards validated WAV uploads to whisper.cpp. Helmet, CORS, a 100 KB JSON limit, error handlers and Pino are configured. |
+| `packages/shared` | Zod schemas and inferred types cover `en`, `tr` and the health and transcription responses. |
 | [`services/speech`](../services/speech/README.md) | Standalone Python 3.12 service with internal `GET /health` and `POST /synthesize`. The Node API does not call it yet. |
 | Tooling | npm workspaces use strict TypeScript. API development, type checks and builds first compile shared. GitHub Actions runs npm quality checks and builds on pushes and pull requests to main and on manual dispatch. |
 
@@ -23,8 +23,8 @@ reach it.
 
 [Phase 1 observations](phase-1-benchmarks.md) cover separate experiments
 with prerecorded audio, browser APIs and external local model installations.
-The repository has no microphone pipeline, integrated VAD, Node speech
-endpoints or room transport.
+The repository has no microphone pipeline, client-side VAD, Node TTS
+integration or room transport.
 
 ## Planned releases and media boundaries
 
@@ -85,7 +85,7 @@ sequenceDiagram
   original transcript and explain why translation is unavailable.
 - **Node.js.** Expose only the application API. Validate input and provider
   responses, route requests to configured services and normalize failures.
-  Keep multipart details, provider URLs and credentials on the server.
+  Keep provider-specific multipart fields, provider URLs and credentials on the server.
 - **Whisper.** Run a persistent whisper.cpp server on the GPU host, using CUDA
   when available. Request the specified source language and disable direct
   translation. Verify the deployed server's multipart fields and logging.
@@ -105,26 +105,51 @@ If synthesis fails, keep captions visible and offer local SpeechSynthesis
 when a matching local voice exists. Never select a remote voice implicitly.
 The prototype must work without a remote speech provider.
 
-## Proposed API and configuration
+## Local transcription API
 
-| Endpoint | Contract |
-| --- | --- |
-| `GET /health` | Preserve existing process liveness regardless of model readiness. |
-| `GET /api/speech/capabilities` | Report transcription and synthesis readiness by language, without internal addresses. Browser translation readiness stays in the browser. |
-| `POST /api/speech/transcribe?language=tr` | Accept bounded binary WAV with a validated source language. Return original text and language. |
-| `POST /api/speech/synthesize` | Accept bounded JSON containing text and target language. Return binary WAV at the model's native sample rate. |
+Start a persistent multilingual whisper.cpp server separately. Set
+`WHISPER_BASE_URL` in the ignored `apps/api/.env` to its HTTP or HTTPS origin
+without a path (default `http://127.0.0.1:8080`). See
+[`.env.example`](../apps/api/.env.example) for defaults. Existing process
+variables take precedence. Keep private settings out of Vite and Git.
 
-Only the health endpoint exists in Node today. Use a route-specific binary parser for
-audio. Keep the existing JSON limit and validate text length separately.
-Check WAV headers, sample count, actual byte length, channels and duration
-before forwarding. Python reports readiness separately for each provider.
+From the repository root, run `npm ci` on a fresh checkout and `npm run dev:api`.
+In another terminal, set `WAV` to a local test recording and run:
 
-The API currently validates `NODE_ENV`, `PORT`, `CLIENT_ORIGIN` and `LOG_LEVEL`
-and loads an optional local environment file. Future server-only settings
-include `HOST`, `WHISPER_BASE_URL`, `SPEECH_BASE_URL`, `WHISPER_TIMEOUT_MS`
-and `SYNTHESIS_TIMEOUT_MS`. Configure model paths, voice IDs, speed and
-length scale in the Python environment. Validate settings at startup.
-Commit only safe examples. Never place private configuration in Vite variables.
+```sh
+curl -fsS http://127.0.0.1:4000/health
+curl -fsS -F "file=@${WAV};type=audio/wav" -F language=tr \
+  http://127.0.0.1:4000/api/transcriptions |
+  node -e 'const {text, language, durationMs} = JSON.parse(require("node:fs").readFileSync(0, "utf8")); console.log({language, durationMs, characters: text.length})'
+```
+
+`POST /api/transcriptions` takes exactly one multipart `file` and one
+`language` (`tr` or `en`). Send RIFF/WAVE with mono 16 kHz signed PCM16,
+including optional padded metadata chunks. The API checks the actual bytes.
+It sends the WAV, including metadata, to `POST /inference` with the source
+language, `translate=false` and `response_format=json`. No retries or redirects.
+
+HTTP 200 returns `text` (trimmed, possibly empty), the requested `language`
+and `durationMs`. This measures the provider call from multipart preparation
+through network transfer, inference and response validation. It excludes the
+client upload, WAV checks and delivery to the client. Health checks report
+process liveness independently of Whisper.
+
+- One active upload or inference per API process, no queue. Busy requests
+  receive 429. Disconnects and timeouts abort the HTTP call. The GPU may
+  continue working after the Node slot is released.
+- `MAX_AUDIO_BYTES` defaults to 2097152 (2 MiB, about 65 seconds of PCM).
+  Allow 16 KiB extra for the multipart envelope. Uploads time out after
+  15 seconds (408). Invalid inputs return 400, oversize 413 and wrong
+  media types 415.
+- `WHISPER_TIMEOUT_MS` defaults to 15000 (504). Unreachable providers,
+  non-success responses, invalid JSON or schema and responses above
+  256 KiB return 502 without exposing provider details.
+- Run `npm test -w apps/api` against a loopback mock without models or a GPU.
+
+Provider readiness and synthesis endpoints remain planned. Keep future
+`SPEECH_BASE_URL` and `SYNTHESIS_TIMEOUT_MS` server-side. Configure model
+paths, voice IDs, speed and length scale in the Python environment.
 
 ## Audio and session lifecycle
 
@@ -156,12 +181,14 @@ control, interruption and per-speaker ordering.
 ## Privacy and release boundaries
 
 Python binds to loopback and rejects browser-originated requests with Origin
-or Sec-Fetch-Site headers. Node currently omits a listen host. Bind Node to
-loopback before adding speech routes. Check Host and Origin, reject unexpected media
-types and rate-limit expensive work. CORS alone cannot restrict access.
+or Sec-Fetch-Site headers. Node binds to `HOST=127.0.0.1` and `PORT=4000` by default.
+Transcription checks Host and rejects an Origin other than `CLIENT_ORIGIN`
+with 403. Local clients without Origin can still call it. There is no
+authentication or per-client rate limit. Keep it on loopback.
 Never accept provider destinations or file paths from clients.
 
-Explain that raw audio crosses the local network to the GPU host. Restrict
+The current LAN HTTP link carries audio and transcripts unencrypted.
+Use it only for trusted development with consent. Restrict
 access to the development machine and use protected transport such as an
 SSH tunnel. Verify firewall rules and provider logs before using real speech.
 Keep audio in memory, return sensitive responses with `Cache-Control: no-store`

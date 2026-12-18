@@ -1,10 +1,10 @@
 # live-translation-app
 
-The repository contains a React verification screen, an Express `GET /health`
-endpoint, shared Zod contracts and CI. The translation and speech synthesis
-evaluation pages are development tools. Keep them outside production entries.
-A standalone local TTS service is available. Node integration and calls are
-planned. See [architecture](docs/architecture.md).
+The repository contains a React verification screen, an Express API for health
+checks and whisper.cpp transcription, shared Zod contracts and CI.
+Keep the translation and speech synthesis evaluation pages outside production
+entries. The local TTS service runs independently. Connecting it to Node and
+implementing calls remain planned. See [architecture](docs/architecture.md).
 
 ## Product vision
 
@@ -145,7 +145,8 @@ paid APIs, subscriptions or infrastructure that incurs costs.
 
 Run `npm run lint` and `npm run format:check` from the repository root.
 GitHub Actions runs these checks, type checks and builds for all workspaces.
-Vitest and Playwright remain planned.
+Run `npm test -w apps/api` for isolated transcription tests with a local mock
+server. Vitest and Playwright remain planned.
 Run relevant existing checks after changes. Never report a test as passing
 unless you ran it and observed it pass. Clearly identify unverified behavior.
 
