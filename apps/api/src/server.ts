@@ -36,6 +36,6 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
-server.listen(env.PORT, () => {
+server.listen(env.PORT, env.HOST, () => {
   logger.info({ port: env.PORT }, 'API listening')
 })
