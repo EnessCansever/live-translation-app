@@ -13,17 +13,21 @@ and testing must run without paid services.
 | `apps/api` | Express serves `GET /health` with `{"status":"ok"}`. It forwards validated WAV uploads to whisper.cpp. Helmet, CORS, a 100 KB JSON limit, error handlers and Pino are configured. |
 | `packages/shared` | Zod schemas and inferred types cover `en`, `tr` and the health and transcription responses. |
 | [`services/speech`](../services/speech/README.md) | Standalone Python 3.12 service with internal `GET /health` and `POST /synthesize`. The Node API does not call it yet. |
-| Tooling | npm workspaces use strict TypeScript. API development, type checks and builds first compile shared. GitHub Actions runs npm quality checks and builds on pushes and pull requests to main and on manual dispatch. |
+| Tooling | npm workspaces use strict TypeScript. Web and API development, tests, type checks and builds first compile shared. GitHub Actions runs npm quality checks and builds on pushes and pull requests to main and on manual dispatch. |
 
 The Vite development entries `/translation-test.html` and `/tts-test.html`
-exercise independent browser APIs. Their scripts and styles live in
+exercise independent browser APIs. At `http://localhost:5173/microphone-test.html`,
+manual recording uses AudioWorklet and sends one WAV to the local Node API
+on stop or after 30 seconds. Cancel before submission to discard the recording.
+Start `npm run dev:web` alongside the API. Run `npm test -w apps/web` for
+synthetic audio and request tests. The evaluation scripts and styles live in
 `apps/web/src/dev`. Keep these pages out of product imports and production
 build inputs. A development server can expose both pages to anyone who can
 reach it.
 
 [Phase 1 observations](phase-1-benchmarks.md) cover separate experiments
 with prerecorded audio, browser APIs and external local model installations.
-The repository has no microphone pipeline, client-side VAD, Node TTS
+The product has no microphone UI, client-side VAD, Node TTS
 integration or room transport.
 
 ## Planned releases and media boundaries
@@ -153,10 +157,10 @@ paths, voice IDs, speed and length scale in the Python environment.
 
 ## Audio and session lifecycle
 
-1. Start with manual capture and release. Use AudioWorklet for PCM frames.
-   Read the actual sample rate, mix to mono and apply filtered resampling
-   with state preserved across blocks. Encode signed 16-bit little-endian
-   PCM at 16 kHz in a WAV container for recognition.
+1. The evaluation page mixes microphone channels to mono in an AudioWorklet.
+   On stop, a worker resamples the complete segment from the context rate
+   using a windowed sinc filter and encodes signed little-endian PCM16 at
+   16 kHz in a WAV container. No microphone audio is played back.
 2. Validate manual segments first. Later evaluate client-side Silero VAD
    with pre-roll, minimum speech duration and a maximum segment length.
    Use one segmentation authority. Reject silence and empty transcripts.
