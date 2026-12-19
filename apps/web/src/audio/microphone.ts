@@ -1,3 +1,5 @@
+import VadWorker from './vad.worker?worker'
+import type { VadStats } from './vad'
 import Encoder from './encode.worker?worker'
 import processorUrl from './capture.worklet.ts?worker&url'
 import { maxSeconds, outputRate } from './pcm'
@@ -21,9 +23,15 @@ export async function openMicrophone(deviceId: string, signal: AbortSignal) {
   return stream
 }
 
+export class VadError extends Error {}
 export class CaptureOverflow extends Error {}
 
 type CaptureEvents = {
+  diagnostics?: {
+    loading: () => void
+    loaded: (ms: number) => void
+    report: (stats: VadStats) => void
+  }
   ready: (rate: number, stop: () => void) => void
   progress: (peak: number, seconds: number) => void
   stopping: (limit: boolean) => void
@@ -34,18 +42,18 @@ export async function capture(stream: MediaStream, signal: AbortSignal, events: 
   const context = new AudioContext()
   const rate = context.sampleRate
   const track = stream.getAudioTracks()[0]!
-  let encoder: Worker | undefined
+  let activeWorker: Worker | undefined
   let node: AudioWorkletNode | undefined
   let source: MediaStreamAudioSourceNode | undefined
   let timer: number | undefined
   let rejectCapture: (() => void) | undefined
   const close = () => {
     clearTimeout(timer)
-    if (encoder) {
-      encoder.onmessage = null
-      encoder.onmessageerror = null
-      encoder.onerror = null
-      encoder.terminate()
+    if (activeWorker) {
+      activeWorker.onmessage = null
+      activeWorker.onmessageerror = null
+      activeWorker.onerror = null
+      activeWorker.terminate()
     }
     if (node) {
       node.port.onmessage = null
@@ -66,12 +74,15 @@ export async function capture(stream: MediaStream, signal: AbortSignal, events: 
     source = context.createMediaStreamSource(stream)
     const processor = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
     node = processor
-    const worker = new Encoder()
-    encoder = worker
+    const diagnostics = events.diagnostics
+    diagnostics?.loading()
+    const started = performance.now()
+    const worker = diagnostics ? new VadWorker() : new Encoder()
+    activeWorker = worker
     let count = 0
-    const wav = await new Promise<Blob>((resolve, reject) => {
+    const wav = await new Promise<Blob | null>((resolve, reject) => {
       let stopping = false
-      const failed = () => reject(new Error('Capture failed'))
+      const failed = () => reject(diagnostics ? new VadError() : new Error('Capture failed'))
       const stop = (limit: boolean) => {
         if (stopping) return
         stopping = true
@@ -96,7 +107,7 @@ export async function capture(stream: MediaStream, signal: AbortSignal, events: 
           clearTimeout(timer)
           timer = window.setTimeout(failed, 2000)
           track.stop()
-          if (!Math.round((count * outputRate) / rate))
+          if (!diagnostics && !Math.round((count * outputRate) / rate))
             return reject(new RangeError('Empty capture'))
           worker.postMessage('finish')
           return
@@ -109,20 +120,33 @@ export async function capture(stream: MediaStream, signal: AbortSignal, events: 
       worker.onmessageerror = failed
       worker.onmessage = ({
         data,
-      }: MessageEvent<'ready' | Blob | { block: Float32Array; processed: number }>) => {
+      }: MessageEvent<
+        | 'ready'
+        | 'overflow'
+        | 'error'
+        | 'done'
+        | Blob
+        | { stats: VadStats }
+        | { block: Float32Array }
+      >) => {
         if (signal.aborted) return
+        if (data === 'overflow') return reject(new CaptureOverflow())
+        if (data === 'error') return failed()
+        if (data === 'done') return resolve(null)
         if (data === 'ready') {
+          diagnostics?.loaded(performance.now() - started)
           clearTimeout(timer)
           if (!source || track.readyState === 'ended') return failed()
           source.connect(processor)
           timer = window.setTimeout(() => stop(true), maxSeconds * 1000)
           events.ready(rate, () => stop(false))
         } else if (data instanceof Blob) resolve(data)
+        else if ('stats' in data) diagnostics?.report(data.stats)
         else if (!stopping) processor.port.postMessage(data.block, [data.block.buffer])
       }
       rejectCapture = failed
       signal.addEventListener('abort', failed, { once: true })
-      timer = window.setTimeout(failed, 5000)
+      timer = window.setTimeout(failed, diagnostics ? 20000 : 5000)
       worker.postMessage(rate)
     })
     return { wav, seconds: count / rate }
