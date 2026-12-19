@@ -1,4 +1,21 @@
 export const labels = {
+  diagnostics: 'Local VAD diagnostics only',
+  vadPrivacy:
+    'Audio stays in this browser. Diagnostics run for up to 30 seconds without recording a WAV or sending audio for transcription.',
+  estimate: 'Silero estimates speech probability for each 32 ms frame. No speech decision is made.',
+  vadIdle: 'Ready for local diagnostics',
+  vadStart: 'Start diagnostics',
+  vadStop: 'Stop diagnostics',
+  vadActive: 'Analyzing locally',
+  vadDone: 'Diagnostics complete',
+  vadLoading: 'Loading local Silero model…',
+  vadError: 'Local inference failed. Check the model file and runtime assets, then try again.',
+  vadOverflow: 'Audio processing fell behind. Diagnostics stopped.',
+  probability: 'Speech probability',
+  unloaded: 'Unloaded',
+  loading: 'Loading',
+  ready: 'Ready',
+  error: 'Error',
   microphone: 'Microphone',
   transcription: 'transcription',
   privacy:
@@ -67,4 +84,15 @@ export const metrics = {
   backend: 'Backend provider',
   http: 'HTTP round trip',
   latency: 'Stop to transcript',
+}
+
+export const vadMetrics = {
+  model: 'Model',
+  init: 'Initialization',
+  frames: 'Frames',
+  mean: 'Average / frame',
+  p95: 'p95 / frame',
+  maximum: 'Max / frame',
+  peakBacklog: 'Peak queued frames',
+  overloads: 'Overloads',
 }
