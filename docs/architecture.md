@@ -185,14 +185,14 @@ Check that no transcription request or external asset request appears in
 DevTools. The Node API is unnecessary in this mode.
 
 Vite serves the model and matching MJS and WASM files directly from local
-storage. Only diagnostics start the dedicated single-threaded WASM worker.
+storage. Diagnostics and automatic segmentation use the same single-threaded WASM worker.
 It replaces the WAV worker and consumes the same microphone blocks.
 Following the [reference implementation](https://github.com/snakers4/silero-vad/blob/v6.2/src/silero_vad/utils_vad.py),
 each call uses 64 previous samples and 512 new samples in Float32
 `input[1,576]`, scalar Int64 `sr=16000` and Float32 `state[2,1,128]`.
 The worker validates `output[1,1]` and carries `stateN[2,1,128]` forward.
-Each run starts with zeros. Ignore the padded final frame. No audio is
-uploaded or retained for replay. No thresholds or automatic segments exist.
+Each run starts with zeros. Inference excludes the padded final frame.
+Diagnostics alone apply no thresholds and retain no audio for replay.
 
 The 30-second diagnostic run allows one inference and eight waiting frames.
 Overload stops the run visibly. Stop drains pending frames and releases the
@@ -201,6 +201,48 @@ worker startup, asset loading and session creation. Frame timing covers
 prediction and validation. Peak queue depth excludes the active call.
 Metrics refresh at most eight times per second plus a final update.
 These measurements are experimental.
+
+## Automatic segmentation evaluation
+
+On the same development page, select **Automatic segmentation** and click
+**Start listening**. The microphone stays open for up to 120 seconds. Try
+short words, typing, quiet speech, pauses and continuous speech longer than
+15 seconds. Check the waveform, state, probability, rejected candidates and
+completed segments. Confirm in DevTools that no audio leaves the browser.
+Manual transcription and diagnostics retain their 30-second limits.
+
+The worker applies the configurable defaults in
+[`segmenter.ts`](../apps/web/src/audio/segmenter.ts) after each Silero call.
+Timing uses 16 kHz sample positions, with 512 samples per frame (32 ms).
+Durations round up to whole frames except the hard limit, which rounds down.
+
+- Listening enters a candidate at probability ≥ 0.55. Four consecutive
+  frames (128 ms), starting with that frame and staying ≥ 0.35, confirm
+  speech. Shorter candidates are rejected. Include up to ten preceding
+  frames (320 ms) without crossing the previous exclusive end.
+- Below 0.35, speaking enters ending. A return to ≥ 0.55 before 20 quiet
+  frames (640 ms) keeps the pause in the same segment. Otherwise keep
+  up to five trailing frames (160 ms) from the silence already observed.
+- The 15-second limit includes padding and allows 468 frames (14.976 s).
+  Continuous speech carries on at the next sample without reconfirmation.
+  If a pause crosses the limit, resolve it before splitting or trimming.
+  The limit takes priority over trailing silence. A split may bisect a word.
+- **Stop listening** drains queued frames and finalizes confirmed speech.
+  A partial final frame can supply real audio but cannot confirm speech.
+  Cancel, disconnection or overload discards unfinished speech. Each new
+  session creates fresh model state, a new session ID and increasing segment
+  IDs within the session. The worker bounds PCM history to the length limit,
+  ending silence and one extra frame. The eight-frame queue limit still applies.
+
+Times are relative to captured audio. Decision delay measures samples from
+the last frame treated as speech to finalization, excluding compute and UI
+latency. These thresholds are experimental. Whispers can fall below the
+start threshold and non-speech sounds can still trigger a segment.
+
+The page keeps only the latest six PCM16 WAV clips in memory. Play them
+individually after capture ends. Clear history to discard clips without
+resetting session totals. Starting a new session, changing modes or leaving
+the page also clears history. There is no automatic transcription.
 
 ## Audio and session lifecycle
 
@@ -212,10 +254,10 @@ These measurements are experimental.
    worker assembles 512-sample Float32 frames at 16 kHz (32 ms) and keeps
    up to 30 seconds for manual recording. Stop flushes the filter and
    zero-pads a partial frame. Only valid samples enter the PCM16 WAV.
-   Cancellation discards the worker and its state. No audio is played back.
-2. Future automatic segmentation should evaluate client-side Silero VAD
-   with pre-roll, minimum speech duration and a maximum segment length.
-   Use one segmentation authority. Reject silence and empty transcripts.
+   Cancellation discards the worker and its state. There is no live monitoring.
+2. Before integrating automatic segments with transcription, compare browser
+   and server VAD behavior for clipping and duplicate filtering. Use one
+   segmentation authority. Reject silence and empty transcripts.
 3. Keep one active turn and at most one waiting segment. Finalize each
    segment once. Signal a full queue instead of accumulating stale audio.
    Give each turn a session ID and sequence number. Check both after every
