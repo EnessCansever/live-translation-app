@@ -1,4 +1,31 @@
 export const labels = {
+  mode: 'Evaluation mode',
+  manual: 'Manual transcription',
+  automatic: 'Automatic segmentation',
+  segmentPrivacy:
+    'Audio stays in memory in this browser. Listen for up to 120 seconds. No segments are uploaded or transcribed.',
+  segmentIdle: 'Ready to listen',
+  segmentStart: 'Start listening',
+  segmentStop: 'Stop listening',
+  segmentHint:
+    'Experimental boundaries based on Silero probabilities. Stop saves confirmed speech in memory. Cancel discards unfinished speech.',
+  history: 'Recent segments',
+  clearHistory: 'Clear history',
+  playbackHint:
+    'The last six segments are available for playback after listening stops. A new session or mode change clears them.',
+  listening: 'Listening',
+  candidate: 'Checking speech',
+  speaking: 'Speaking',
+  ending: 'Ending',
+  stopped: 'Stopped',
+  silence: 'Silence',
+  maximum: 'Length limit',
+  stopReason: 'Stopped',
+  decision: 'Decision delay',
+  play: 'Play',
+  stopPlayback: 'Stop playback',
+  playbackError: 'Unable to play this segment.',
+  sessionLimit: '120-second limit reached · ',
   diagnostics: 'Local VAD diagnostics only',
   vadPrivacy:
     'Audio stays in this browser. Diagnostics run for up to 30 seconds without recording a WAV or sending audio for transcription.',
@@ -95,4 +122,11 @@ export const vadMetrics = {
   maximum: 'Max / frame',
   peakBacklog: 'Peak queued frames',
   overloads: 'Overloads',
+}
+
+export const segmentMetrics = {
+  state: 'Speech state',
+  current: 'Current segment',
+  completed: 'Completed segments',
+  rejected: 'Short candidates rejected',
 }

@@ -174,16 +174,32 @@ dd {
 }
 
 .vad-option {
+  display: block;
+  max-width: 22rem;
+  margin-top: 1rem;
+}
+#segments li {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  margin-top: 1rem;
-  width: fit-content;
+  gap: 0.7rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--color-border);
+  font-variant-numeric: tabular-nums;
 }
-#vad {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--color-accent);
+#segments span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#segments button {
+  max-width: 40%;
+}
+#history p {
+  margin-top: 0.6rem;
+}
+#segment-stats[hidden],
+#history[hidden],
+#manual[hidden] {
+  display: none;
 }
 #diagnostics {
   margin-bottom: 1.3rem;

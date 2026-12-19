@@ -11,8 +11,12 @@
       <h1><span data-label="microphone"></span> <em data-label="transcription"></em></h1>
       <p id="privacy" data-label="privacy"></p>
       <label class="vad-option">
-        <input id="vad" type="checkbox" autocomplete="off" />
-        <span data-label="diagnostics"></span>
+        <span data-label="mode"></span>
+        <select id="mode" autocomplete="off">
+          <option value="manual" data-label="manual"></option>
+          <option value="diagnostics" data-label="diagnostics"></option>
+          <option value="segments" data-label="automatic"></option>
+        </select>
       </label>
       <div class="inputs">
         <label
@@ -43,13 +47,23 @@
             <meter id="probability" min="0" max="1" value="0"></meter>
           </div>
           <dl id="vad-stats"></dl>
-          <p data-label="estimate"></p>
+          <dl id="segment-stats" hidden></dl>
+          <p id="estimate" data-label="estimate"></p>
         </div>
         <div class="actions">
           <button id="start" data-label="start"></button>
           <button id="stop" data-label="stop" disabled></button>
           <button id="cancel" disabled></button>
         </div>
+      </section>
+      <section id="history" hidden>
+        <div class="row">
+          <h2 data-label="history"></h2>
+          <button id="clear-history" data-label="clearHistory" disabled></button>
+        </div>
+        <p data-label="playbackHint"></p>
+        <ol id="segments"></ol>
+        <p id="playback-status" role="status"></p>
       </section>
       <div id="manual">
         <div class="row">

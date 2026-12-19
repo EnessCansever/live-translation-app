@@ -1,9 +1,10 @@
 import { supportedLanguageSchema } from '@live-translation/shared'
 import { capture, CaptureOverflow, VadError, openMicrophone } from '../audio/microphone'
-import { maxSeconds, outputRate } from '../audio/pcm'
+import { maxSeconds, outputRate, segmentationSeconds } from '../audio/pcm'
 import { transcribe, TranscriptionError } from '../audio/transcribe'
 import { waveform } from '../audio/waveform'
-import { labels as t, metrics, vadMetrics } from './microphone.en'
+import { segmentHistory } from './segment-history'
+import { labels as t, metrics, vadMetrics, segmentMetrics } from './microphone.en'
 import './microphone-test.css'
 
 const lifetime = new AbortController()
@@ -25,7 +26,10 @@ const recorder = document.querySelector<HTMLElement>('#recorder')!
 const result = document.querySelector<HTMLElement>('#result')!
 const wave = waveform(document.querySelector('canvas')!)
 const measurements = new Map<string, HTMLElement>()
-const vad = document.querySelector<HTMLInputElement>('#vad')!
+const mode = document.querySelector<HTMLSelectElement>('#mode')!
+const history = segmentHistory(signal)
+const automatic = () => mode.value === 'segments'
+let sessionId = 0
 const panel = document.querySelector<HTMLElement>('#diagnostics')!
 const probability = document.querySelector<HTMLMeterElement>('#probability')!
 const percent = document.querySelector<HTMLElement>('#percent')!
@@ -43,13 +47,17 @@ const unsupported = !isSecureContext
 for (const element of document.querySelectorAll<HTMLElement>('[data-label]')) {
   element.textContent = t[element.dataset.label as keyof typeof t]
 }
-for (const [key, label] of Object.entries({ ...metrics, ...vadMetrics })) {
+for (const [key, label] of Object.entries({ ...metrics, ...vadMetrics, ...segmentMetrics })) {
   const row = document.createElement('div')
   const name = document.createElement('dt')
   const value = document.createElement('dd')
   name.textContent = label
   row.append(name, value)
-  document.querySelector(key in vadMetrics ? '#vad-stats' : '#measurements')!.append(row)
+  document
+    .querySelector(
+      key in segmentMetrics ? '#segment-stats' : key in vadMetrics ? '#vad-stats' : '#measurements',
+    )!
+    .append(row)
   measurements.set(key, value)
 }
 
@@ -73,12 +81,17 @@ function update(
 ) {
   recorder.dataset.state = state
   status.textContent =
-    (limit && ['processing', 'transcribing', 'completed'].includes(state) ? t.limit : '') + message
+    (limit && ['processing', 'transcribing', 'completed'].includes(state)
+      ? automatic()
+        ? t.sessionLimit
+        : t.limit
+      : '') + message
   const busy = !!session
   for (const control of [start, permission, refresh, device])
     control.disabled = busy || !!unsupported
-  vad.disabled = busy || !!unsupported
-  language.disabled = busy || vad.checked || !!unsupported
+  mode.disabled = busy || !!unsupported
+  history.setBusy(busy)
+  language.disabled = busy || mode.value !== 'manual' || !!unsupported
   stop.disabled = state !== 'recording'
   cancel.disabled = !busy
   cancel.textContent =
@@ -92,7 +105,8 @@ function update(
 }
 
 function duration(seconds: number) {
-  clock.textContent = seconds.toFixed(2) + ' / ' + maxSeconds + ' s'
+  clock.textContent =
+    seconds.toFixed(2) + ' / ' + (automatic() ? segmentationSeconds : maxSeconds) + ' s'
 }
 
 function model(state: 'unloaded' | 'loading' | 'ready' | 'error') {
@@ -100,6 +114,7 @@ function model(state: 'unloaded' | 'loading' | 'ready' | 'error') {
 }
 
 function reset() {
+  history.reset()
   limit = false
   transcript = ''
   result.removeAttribute('lang')
@@ -111,9 +126,15 @@ function reset() {
   percent.textContent = t.unknown
   model('unloaded')
   measurements.get('overloads')!.textContent = '0'
+  for (const key of ['completed', 'rejected']) measurements.get(key)!.textContent = '0'
+  measurements.get('state')!.textContent = t.segmentIdle
 }
 
-function measure(key: keyof typeof metrics | keyof typeof vadMetrics, value: number, unit = 'ms') {
+function measure(
+  key: keyof typeof metrics | keyof typeof vadMetrics | keyof typeof segmentMetrics,
+  value: number,
+  unit = 'ms',
+) {
   measurements.get(key)!.textContent =
     value.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' ' + unit
 }
@@ -195,7 +216,9 @@ function finish() {
 
 async function run(checkOnly: boolean) {
   if (session || unsupported) return
-  const diagnostic = vad.checked
+  const diagnostic = mode.value !== 'manual'
+  const segmenting = automatic()
+  const id = ++sessionId
   const spoken = supportedLanguageSchema.parse(language.value)
   session = new AbortController()
   const current = session.signal
@@ -218,7 +241,19 @@ async function run(checkOnly: boolean) {
     const { wav, seconds } = await capture(stream, input.signal, {
       diagnostics: diagnostic
         ? {
+            segmentation: segmenting
+              ? {
+                  sessionId: id,
+                  complete(segment, wav) {
+                    if (!current.aborted && id === sessionId && segment.sessionId === id) {
+                      history.add(segment, wav)
+                      measure('completed', segment.id, '')
+                    }
+                  },
+                }
+              : undefined,
             loading() {
+              if (segmenting) measurements.get('state')!.textContent = t.loading
               model('loading')
               update('requesting', t.vadLoading)
             },
@@ -227,6 +262,16 @@ async function run(checkOnly: boolean) {
               measure('init', ms)
             },
             report(stats) {
+              if (current.aborted || id !== sessionId) return
+              if (stats.segmentation) {
+                const { state, current: count, completed, rejected } = stats.segmentation
+                measurements.get('state')!.textContent = t[state]
+                if (recorder.dataset.state === 'recording' && status.textContent !== t[state])
+                  status.textContent = t[state]
+                measure('current', count / outputRate, 's')
+                measure('completed', completed, '')
+                measure('rejected', rejected, '')
+              }
               if (stats.frames) {
                 probability.value = stats.probability
                 percent.textContent = (100 * stats.probability).toFixed(1) + '%'
@@ -239,7 +284,7 @@ async function run(checkOnly: boolean) {
       ready(rate, stop) {
         measure('context', rate, 'Hz')
         stopCapture = stop
-        update('recording', diagnostic ? t.vadActive : t.recording)
+        update('recording', segmenting ? t.listening : diagnostic ? t.vadActive : t.recording)
       },
       progress(peak, seconds) {
         wave.push(peak)
@@ -261,7 +306,7 @@ async function run(checkOnly: boolean) {
     measure('output', outputRate, 'Hz')
     if (diagnostic) {
       finish()
-      update('completed', t.vadDone)
+      update('completed', segmenting ? t.stopped : t.vadDone)
       return
     }
     if (!wav) throw new RangeError('Missing WAV')
@@ -280,6 +325,10 @@ async function run(checkOnly: boolean) {
   } catch (error) {
     if (current.aborted) return
     finish()
+    if (segmenting) {
+      measurements.get('state')!.textContent = t.error
+      measure('current', 0, 's')
+    }
     if (diagnostic && error instanceof CaptureOverflow)
       measurements.get('overloads')!.textContent = '1'
     if (error instanceof VadError) model('error')
@@ -294,16 +343,28 @@ async function run(checkOnly: boolean) {
   }
 }
 
-function selectMode() {
-  panel.hidden = !vad.checked
-  document.querySelector<HTMLElement>('#manual')!.hidden = vad.checked
-  document.querySelector('#privacy')!.textContent = vad.checked ? t.vadPrivacy : t.privacy
-  start.textContent = vad.checked ? t.vadStart : t.start
-  stop.textContent = vad.checked ? t.vadStop : t.stop
-  reset()
-  update(unsupported ? 'error' : 'idle', unsupported || (vad.checked ? t.vadIdle : t.idle))
+function idleMessage() {
+  return automatic() ? t.segmentIdle : mode.value === 'diagnostics' ? t.vadIdle : t.idle
 }
-vad.addEventListener('change', selectMode, { signal })
+function selectMode() {
+  const manual = mode.value === 'manual'
+  const segments = automatic()
+  panel.hidden = manual
+  document.querySelector<HTMLElement>('#manual')!.hidden = !manual
+  document.querySelector<HTMLElement>('#history')!.hidden = !segments
+  document.querySelector<HTMLElement>('#segment-stats')!.hidden = !segments
+  document.querySelector('#estimate')!.textContent = segments ? t.segmentHint : t.estimate
+  document.querySelector('#privacy')!.textContent = segments
+    ? t.segmentPrivacy
+    : manual
+      ? t.privacy
+      : t.vadPrivacy
+  start.textContent = segments ? t.segmentStart : manual ? t.start : t.vadStart
+  stop.textContent = segments ? t.segmentStop : manual ? t.stop : t.vadStop
+  reset()
+  update(unsupported ? 'error' : 'idle', unsupported || idleMessage())
+}
+mode.addEventListener('change', selectMode, { signal })
 start.addEventListener('click', () => void run(false), { signal })
 permission.addEventListener('click', () => void run(true), { signal })
 refresh.addEventListener('click', listDevices, { signal })
@@ -312,6 +373,10 @@ cancel.addEventListener(
   'click',
   () => {
     finish()
+    if (automatic()) {
+      measurements.get('state')!.textContent = t.stopped
+      measure('current', 0, 's')
+    }
     update('cancelled', t.cancelled)
   },
   { signal },
@@ -320,7 +385,7 @@ clear.addEventListener(
   'click',
   () => {
     reset()
-    update('idle', vad.checked ? t.vadIdle : t.idle)
+    update('idle', idleMessage())
   },
   { signal },
 )
