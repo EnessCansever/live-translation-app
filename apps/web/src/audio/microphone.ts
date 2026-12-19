@@ -1,8 +1,9 @@
 import VadWorker from './vad.worker?worker'
+import type { Segment } from './segmenter'
 import type { VadStats } from './vad'
 import Encoder from './encode.worker?worker'
 import processorUrl from './capture.worklet.ts?worker&url'
-import { maxSeconds, outputRate } from './pcm'
+import { maxSeconds, outputRate, segmentationSeconds } from './pcm'
 
 export async function openMicrophone(deviceId: string, signal: AbortSignal) {
   signal.throwIfAborted()
@@ -28,6 +29,7 @@ export class CaptureOverflow extends Error {}
 
 type CaptureEvents = {
   diagnostics?: {
+    segmentation?: { sessionId: number; complete: (segment: Segment, wav: Blob) => void }
     loading: () => void
     loaded: (ms: number) => void
     report: (stats: VadStats) => void
@@ -72,9 +74,13 @@ export async function capture(stream: MediaStream, signal: AbortSignal, events: 
     signal.throwIfAborted()
     if (track.readyState === 'ended') throw new DOMException('Disconnected', 'NotFoundError')
     source = context.createMediaStreamSource(stream)
-    const processor = new AudioWorkletNode(context, 'capture', { numberOfOutputs: 0 })
-    node = processor
     const diagnostics = events.diagnostics
+    const segmentation = diagnostics?.segmentation
+    const processor = new AudioWorkletNode(context, 'capture', {
+      numberOfOutputs: 0,
+      processorOptions: { segment: !!segmentation },
+    })
+    node = processor
     diagnostics?.loading()
     const started = performance.now()
     const worker = diagnostics ? new VadWorker() : new Encoder()
@@ -127,6 +133,7 @@ export async function capture(stream: MediaStream, signal: AbortSignal, events: 
         | 'done'
         | Blob
         | { stats: VadStats }
+        | { segment: Segment; wav: Blob }
         | { block: Float32Array }
       >) => {
         if (signal.aborted) return
@@ -138,16 +145,22 @@ export async function capture(stream: MediaStream, signal: AbortSignal, events: 
           clearTimeout(timer)
           if (!source || track.readyState === 'ended') return failed()
           source.connect(processor)
-          timer = window.setTimeout(() => stop(true), maxSeconds * 1000)
+          timer = window.setTimeout(
+            () => stop(true),
+            (segmentation ? segmentationSeconds : maxSeconds) * 1000,
+          )
           events.ready(rate, () => stop(false))
         } else if (data instanceof Blob) resolve(data)
-        else if ('stats' in data) diagnostics?.report(data.stats)
+        else if ('segment' in data) {
+          if (segmentation?.sessionId === data.segment.sessionId)
+            segmentation.complete(data.segment, data.wav)
+        } else if ('stats' in data) diagnostics?.report(data.stats)
         else if (!stopping) processor.port.postMessage(data.block, [data.block.buffer])
       }
       rejectCapture = failed
       signal.addEventListener('abort', failed, { once: true })
       timer = window.setTimeout(failed, diagnostics ? 20000 : 5000)
-      worker.postMessage(rate)
+      worker.postMessage(diagnostics ? { rate, sessionId: segmentation?.sessionId } : rate)
     })
     return { wav, seconds: count / rate }
   } finally {

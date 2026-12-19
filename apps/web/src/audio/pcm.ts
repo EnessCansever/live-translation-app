@@ -1,4 +1,5 @@
 export const maxSeconds = 30
+export const segmentationSeconds = 120
 export const outputRate = 16_000
 
 export function appendMono(

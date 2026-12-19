@@ -1,6 +1,8 @@
 import * as ort from 'onnxruntime-web/wasm'
 import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import mjs from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url'
+import { Segmenter } from './segmenter'
+import { encodeWav } from './wav'
 import { Silero, modelSha256 } from './silero'
 import { VadOverflow, VadPipeline } from './vad'
 
@@ -9,7 +11,7 @@ let pipeline: VadPipeline | undefined
 let lastUpdate = 0
 let failed = false
 
-async function initialize(rate: number) {
+async function initialize(rate: number, sessionId?: number) {
   const response = await fetch(modelUrl, { mode: 'same-origin', redirect: 'error' })
   if (!response.ok) throw new Error('Missing model')
   const bytes = await response.arrayBuffer()
@@ -24,14 +26,22 @@ async function initialize(rate: number) {
   const session = await ort.InferenceSession.create(new Uint8Array(bytes), {
     executionProviders: ['wasm'],
   })
-  pipeline = new VadPipeline(rate, new Silero(session))
+  const segmenter =
+    sessionId === undefined
+      ? undefined
+      : new Segmenter(sessionId, (segment, audio) => {
+          self.postMessage({ segment, wav: encodeWav(audio) })
+        })
+  pipeline = new VadPipeline(rate, new Silero(session), segmenter)
 }
 
-self.onmessage = async ({ data }: MessageEvent<number | Float32Array | 'finish'>) => {
+self.onmessage = async ({
+  data,
+}: MessageEvent<{ rate: number; sessionId?: number } | Float32Array | 'finish'>) => {
   if (failed) return
   try {
-    if (typeof data === 'number') {
-      await initialize(data)
+    if (data !== 'finish' && !(data instanceof Float32Array)) {
+      await initialize(data.rate, data.sessionId)
       self.postMessage('ready')
       return
     }

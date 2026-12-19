@@ -1,4 +1,4 @@
-import { appendMono, maxSeconds } from './pcm'
+import { appendMono, maxSeconds, segmentationSeconds } from './pcm'
 
 declare const sampleRate: number
 declare class AudioWorkletProcessor {
@@ -14,8 +14,12 @@ class Capture extends AudioWorkletProcessor {
   private used = 0
   private finished = false
 
-  constructor() {
+  private readonly limit: number
+
+  constructor(options?: AudioWorkletNodeOptions) {
     super()
+    this.limit =
+      sampleRate * (options?.processorOptions?.segment ? segmentationSeconds : maxSeconds)
     this.port.onmessage = ({ data }) => {
       if (this.finished) return
       if (data === 'stop') this.finish()
@@ -43,7 +47,7 @@ class Capture extends AudioWorkletProcessor {
     if (this.finished) return false
     const channels = inputs[0]
     if (!channels?.[0]) return true
-    const remaining = sampleRate * maxSeconds - this.count
+    const remaining = this.limit - this.count
     const length = Math.min(channels[0].length, remaining)
     let offset = 0
     while (offset < length) {
