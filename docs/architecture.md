@@ -157,10 +157,15 @@ paths, voice IDs, speed and length scale in the Python environment.
 
 ## Audio and session lifecycle
 
-1. The evaluation page mixes microphone channels to mono in an AudioWorklet.
-   On stop, a worker resamples the complete segment from the context rate
-   using a windowed sinc filter and encodes signed little-endian PCM16 at
-   16 kHz in a WAV container. No microphone audio is played back.
+1. The evaluation page uses one microphone stream. The AudioWorklet mixes
+   to mono and transfers blocks of up to 1024 samples to a dedicated worker.
+   The worker returns buffers for reuse. If all 16 are outstanding when
+   another is needed, capture fails and the recording is discarded.
+   A windowed sinc filter retains history and phase between blocks. The
+   worker assembles 512-sample Float32 frames at 16 kHz (32 ms) and keeps
+   up to 30 seconds for manual recording. Stop flushes the filter and
+   zero-pads a partial frame. Only valid samples enter the PCM16 WAV.
+   Cancellation discards the worker and its state. No audio is played back.
 2. Validate manual segments first. Later evaluate client-side Silero VAD
    with pre-roll, minimum speech duration and a maximum segment length.
    Use one segmentation authority. Reject silence and empty transcripts.
