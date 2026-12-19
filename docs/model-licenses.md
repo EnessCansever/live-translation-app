@@ -40,7 +40,18 @@ until the licensing questions are resolved.**
 | Candidate | Software and weights | Data and release status |
 | --- | --- | --- |
 | Multilingual Whisper Medium | [whisper.cpp](https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE) uses MIT. [OpenAI Whisper](https://github.com/openai/whisper#license) identifies MIT for the original code and weights. | Verify the converted artifact, notices and CUDA redistribution terms if bundled. Training data rights were not independently reviewed. Release review pending. |
-| Silero VAD v6.2.0 | [Silero VAD](https://github.com/snakers4/silero-vad) publishes the project under MIT. Check the precise model export and any browser runtime separately. | Exact weight provenance and training data terms remain unresolved. Release review pending. |
+| Silero VAD v6.2 | The official 16 kHz ONNX export is in the [MIT-licensed Silero release](https://github.com/snakers4/silero-vad/blob/v6.2/LICENSE). [ONNX Runtime Web](https://github.com/microsoft/onnxruntime/blob/main/LICENSE) uses MIT. | Browser diagnostics only. Training data terms and release eligibility remain under review. |
+
+### Browser VAD artifact
+
+- [Silero v6.2](https://github.com/snakers4/silero-vad/tree/v6.2), commit `be95df9152c0d7618fa1edfeb296fc3dae32376f`.
+  The [official model](https://raw.githubusercontent.com/snakers4/silero-vad/be95df9152c0d7618fa1edfeb296fc3dae32376f/src/silero_vad/data/silero_vad_16k_op15.onnx) is `silero_vad_16k_op15.onnx` (1,289,603 bytes).
+- SHA-256 `7ed98ddbad84ccac4cd0aeb3099049280713df825c610a8ed34543318f1b2c49`.
+  The diagnostic worker checks this before creating a session.
+- The browser uses [onnxruntime-web 1.31.1](https://www.npmjs.com/package/onnxruntime-web/v/1.31.1).
+  Retain copyright and permission notices when redistributing MIT-covered
+  components. Review third-party notices separately. The server-side
+  whisper.cpp VAD artifact has not been matched to this export.
 
 ## Browser-managed providers
 

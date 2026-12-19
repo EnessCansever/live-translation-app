@@ -27,7 +27,7 @@ reach it.
 
 [Phase 1 observations](phase-1-benchmarks.md) cover separate experiments
 with prerecorded audio, browser APIs and external local model installations.
-The product has no microphone UI, client-side VAD, Node TTS
+The production app has no microphone UI, client-side VAD, Node TTS
 integration or room transport.
 
 ## Planned releases and media boundaries
@@ -155,6 +155,53 @@ Provider readiness and synthesis endpoints remain planned. Keep future
 `SPEECH_BASE_URL` and `SYNTHESIS_TIMEOUT_MS` server-side. Configure model
 paths, voice IDs, speed and length scale in the Python environment.
 
+## Local VAD diagnostics
+
+Use desktop Chrome on localhost. Run `npm ci` on a fresh checkout. Manual
+transcription works without the model. For diagnostics only, run this once
+from the repository root. It checks the [pinned export](model-licenses.md#browser-vad-artifact)
+before writing to the ignored model directory and refuses to overwrite files.
+
+```sh
+node --input-type=module <<'NODE'
+import { createHash } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+const url = 'https://raw.githubusercontent.com/snakers4/silero-vad/be95df9152c0d7618fa1edfeb296fc3dae32376f/src/silero_vad/data/silero_vad_16k_op15.onnx'
+const response = await fetch(url, { redirect: 'error' })
+if (!response.ok) throw new Error('Model download failed')
+const bytes = new Uint8Array(await response.arrayBuffer())
+const expected = '7ed98ddbad84ccac4cd0aeb3099049280713df825c610a8ed34543318f1b2c49'
+if (createHash('sha256').update(bytes).digest('hex') !== expected) throw new Error('Checksum mismatch')
+mkdirSync('models/local', { recursive: true })
+writeFileSync('models/local/silero_vad_16k_op15.onnx', bytes, { flag: 'wx' })
+NODE
+```
+
+Run `npm test -w apps/web` for deterministic tests and a local WASM smoke
+test that skips when the model is absent. Start `npm run dev:web`, open
+`http://localhost:5173/microphone-test.html`, select **Local VAD diagnostics
+only** and click **Start diagnostics**. Speak, pause and stop or cancel.
+Check that no transcription request or external asset request appears in
+DevTools. The Node API is unnecessary in this mode.
+
+Vite serves the model and matching MJS and WASM files directly from local
+storage. Only diagnostics start the dedicated single-threaded WASM worker.
+It replaces the WAV worker and consumes the same microphone blocks.
+Following the [reference implementation](https://github.com/snakers4/silero-vad/blob/v6.2/src/silero_vad/utils_vad.py),
+each call uses 64 previous samples and 512 new samples in Float32
+`input[1,576]`, scalar Int64 `sr=16000` and Float32 `state[2,1,128]`.
+The worker validates `output[1,1]` and carries `stateN[2,1,128]` forward.
+Each run starts with zeros. Ignore the padded final frame. No audio is
+uploaded or retained for replay. No thresholds or automatic segments exist.
+
+The 30-second diagnostic run allows one inference and eight waiting frames.
+Overload stops the run visibly. Stop drains pending frames and releases the
+session. Cancel terminates the worker immediately. Initialization includes
+worker startup, asset loading and session creation. Frame timing covers
+prediction and validation. Peak queue depth excludes the active call.
+Metrics refresh at most eight times per second plus a final update.
+These measurements are experimental.
+
 ## Audio and session lifecycle
 
 1. The evaluation page uses one microphone stream. The AudioWorklet mixes
@@ -166,7 +213,7 @@ paths, voice IDs, speed and length scale in the Python environment.
    up to 30 seconds for manual recording. Stop flushes the filter and
    zero-pads a partial frame. Only valid samples enter the PCM16 WAV.
    Cancellation discards the worker and its state. No audio is played back.
-2. Validate manual segments first. Later evaluate client-side Silero VAD
+2. Future automatic segmentation should evaluate client-side Silero VAD
    with pre-roll, minimum speech duration and a maximum segment length.
    Use one segmentation authority. Reject silence and empty transcripts.
 3. Keep one active turn and at most one waiting segment. Finalize each
@@ -203,7 +250,7 @@ SSH tunnel. Verify firewall rules and provider logs before using real speech.
 Keep audio in memory, return sensitive responses with `Cache-Control: no-store`
 and record only timings, counts and error codes. Never log text or audio.
 
-Open questions include the VAD runtime and thresholds, browser coverage,
+Open questions include VAD thresholds, browser coverage,
 safe queue and timeout limits, sustained load and [licensing](model-licenses.md).
 Measure warm and cold runs separately, including endpoint delay, both network
 round trips, inference, translation, decoding and playback. Verify audible
