@@ -1,23 +1,28 @@
-import Encoder from './encode.worker?worker'
+import { PcmFrames } from './frames'
+import { maxSeconds, outputRate, StreamingResampler } from './pcm'
+import { encodeWav } from './wav'
 
-export async function prepareAudio(samples: Float32Array, rate: number, signal: AbortSignal) {
-  signal.throwIfAborted()
-  if (!samples.length) throw new RangeError('Empty capture')
-  const encoder = new Encoder()
-  let cancel: () => void
-  try {
-    return await new Promise<Blob>((resolve, reject) => {
-      cancel = () => reject(signal.reason)
-      signal.addEventListener('abort', cancel, { once: true })
-      encoder.onerror = () => reject(new Error('Audio encoder failed'))
-      encoder.onmessage = ({ data }: MessageEvent<Blob | null>) => {
-        if (data) resolve(data)
-        else reject(new RangeError('Invalid audio'))
-      }
-      encoder.postMessage({ samples, rate }, [samples.buffer])
-    })
-  } finally {
-    signal.removeEventListener('abort', cancel!)
-    encoder.terminate()
+export class ManualRecording {
+  private readonly resampler: StreamingResampler
+  private readonly samples = new Float32Array(outputRate * maxSeconds)
+  private length = 0
+  private readonly frames = new PcmFrames((frame, valid) => {
+    this.samples.set(valid === frame.length ? frame : frame.subarray(0, valid), this.length)
+    this.length += valid
+  })
+
+  constructor(rate: number) {
+    this.resampler = new StreamingResampler(rate)
+  }
+
+  push(input: Float32Array) {
+    this.resampler.push(input, this.frames.write)
+    return this.length
+  }
+
+  finish() {
+    this.resampler.finish(this.frames.write)
+    this.frames.finish()
+    return encodeWav(this.samples.subarray(0, this.length))
   }
 }

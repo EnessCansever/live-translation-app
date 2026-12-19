@@ -1,10 +1,14 @@
-import { resample } from './pcm'
-import { encodeWav } from './wav'
+import { ManualRecording } from './prepare'
 
-self.onmessage = ({ data }: MessageEvent<{ samples: Float32Array; rate: number }>) => {
-  try {
-    self.postMessage(encodeWav(resample(data.samples, data.rate)))
-  } catch {
-    self.postMessage(null)
+let recording: ManualRecording
+self.onmessage = ({ data }: MessageEvent<number | Float32Array | 'finish'>) => {
+  if (typeof data === 'number') {
+    recording = new ManualRecording(data)
+    self.postMessage('ready')
+  } else if (data === 'finish') {
+    self.postMessage(recording.finish())
+  } else {
+    const processed = recording.push(data)
+    self.postMessage({ block: data, processed }, { transfer: [data.buffer] })
   }
 }

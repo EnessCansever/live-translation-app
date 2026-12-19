@@ -23,7 +23,7 @@ export const labels = {
   placeholder: 'Your transcript will appear here.',
   measurements: 'Measurements',
   timing:
-    'Processing includes the final audio buffer. HTTP includes the backend call. Stop to transcript excludes translation and playback.',
+    'Processing measures final buffering and WAV encoding after stop. HTTP includes the backend call. Stop to transcript excludes translation and playback.',
   idle: 'Ready · Auto-submit at 30 seconds',
   requesting: 'Requesting microphone access…',
   granted: 'Access granted · Microphone released',
@@ -40,6 +40,7 @@ export const labels = {
   missing: 'Microphone missing or disconnected. Refresh devices and select an input.',
   unavailable: 'Cannot open the microphone. Check whether another app is using it.',
   devicesError: 'Cannot list microphones. Check access and refresh devices.',
+  overflow: 'Audio processing fell behind. Recording discarded. Close busy tabs and try again.',
   captureError: 'Audio capture failed. Check the audio device and start again.',
   invalid: 'No usable audio captured. Record a longer segment.',
   network: 'Cannot reach the local API. Check port 4000 and the allowed origin.',

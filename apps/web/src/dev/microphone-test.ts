@@ -1,8 +1,7 @@
 import { supportedLanguageSchema } from '@live-translation/shared'
-import { capture, openMicrophone } from '../audio/microphone'
+import { capture, CaptureOverflow, openMicrophone } from '../audio/microphone'
 import { maxSeconds, outputRate } from '../audio/pcm'
 import { transcribe, TranscriptionError } from '../audio/transcribe'
-import { prepareAudio } from '../audio/prepare'
 import { waveform } from '../audio/waveform'
 import { labels as t, metrics } from './microphone.en'
 import './microphone-test.css'
@@ -166,6 +165,7 @@ function errorMessage(error: unknown) {
         return t.timeout
     }
   }
+  if (error instanceof CaptureOverflow) return t.overflow
   if (error instanceof RangeError) return t.invalid
   if (error instanceof SyntaxError) return t.response
   return recorder.dataset.state === 'transcribing' ? t.network : t.captureError
@@ -199,7 +199,7 @@ async function run(checkOnly: boolean) {
       update('idle', t.granted)
       return
     }
-    const { samples, rate } = await capture(stream, input.signal, {
+    const { wav, seconds } = await capture(stream, input.signal, {
       ready(rate, stop) {
         measure('context', rate, 'Hz')
         stopCapture = stop
@@ -219,10 +219,8 @@ async function run(checkOnly: boolean) {
     input.abort()
     current.throwIfAborted()
     wave.reset()
-    duration(samples.length / rate)
-    measure('duration', samples.length / rate, 's')
-    const wav = await prepareAudio(samples, rate, current)
-    current.throwIfAborted()
+    duration(seconds)
+    measure('duration', seconds, 's')
     measure('processing', performance.now() - stopped)
     measure('output', outputRate, 'Hz')
     measure('size', wav.size, 'B')

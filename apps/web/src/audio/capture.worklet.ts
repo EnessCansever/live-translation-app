@@ -6,33 +6,60 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, processor: typeof AudioWorkletProcessor): void
 
+const blockSize = 1024
 class Capture extends AudioWorkletProcessor {
-  private readonly samples = new Float32Array(sampleRate * maxSeconds)
+  private readonly buffers = Array.from({ length: 16 }, () => new Float32Array(blockSize))
+  private current?: Float32Array
   private count = 0
-  private sent = 0
+  private used = 0
   private finished = false
 
   constructor() {
     super()
-    this.port.onmessage = () => this.finish()
+    this.port.onmessage = ({ data }) => {
+      if (this.finished) return
+      if (data === 'stop') this.finish()
+      else this.buffers.push(data)
+    }
+  }
+
+  private send() {
+    const buffer = this.current!
+    this.current = undefined
+    const block = this.used === blockSize ? buffer : buffer.subarray(0, this.used)
+    let peak = 0
+    for (let i = 0; i < this.used; i++) peak = Math.max(peak, Math.abs(block[i]!))
+    this.port.postMessage({ block, peak, count: this.count }, [buffer.buffer])
+    this.used = 0
   }
 
   private finish() {
-    if (this.finished) return
     this.finished = true
-    this.port.postMessage(this.samples.subarray(0, this.count), [this.samples.buffer])
+    if (this.used) this.send()
+    this.port.postMessage('finish')
   }
 
   process(inputs: Float32Array[][]) {
     if (this.finished) return false
-    this.count += appendMono(inputs[0] ?? [], this.samples, this.count)
-    if (this.count - this.sent >= sampleRate / 60) {
-      let peak = 0
-      for (; this.sent < this.count; this.sent++)
-        peak = Math.max(peak, Math.abs(this.samples[this.sent]!))
-      this.port.postMessage({ peak, count: this.count })
+    const channels = inputs[0]
+    if (!channels?.[0]) return true
+    const remaining = sampleRate * maxSeconds - this.count
+    const length = Math.min(channels[0].length, remaining)
+    let offset = 0
+    while (offset < length) {
+      const buffer = (this.current ??= this.buffers.pop())
+      if (!buffer) {
+        this.finished = true
+        this.port.postMessage('overflow')
+        return false
+      }
+      const written = appendMono(channels, buffer, this.used, offset, length)
+      offset += written
+      this.used += written
+      this.count += written
+      if (this.used === blockSize) this.send()
     }
-    if (this.count === this.samples.length) this.finish()
+    if (length === remaining) this.finish()
     return !this.finished
   }
 }
